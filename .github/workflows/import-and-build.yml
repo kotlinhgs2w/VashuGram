@@ -53,6 +53,18 @@ jobs:
               xargs -r sed -i 's/package:telware_cross_platform\//package:vashugram\//g'
           fi
 
+          # Work around nullable return values in the upstream profile/story upload callback.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('lib/features/stories/view/widget/bottom_action_buttons_edit_taken_image.dart')
+          s = p.read_text()
+          s = s.replace('bool? uploadResult;', 'bool uploadResult = false;')
+          p.write_text(s)
+          p = Path('lib/features/chat/view/widget/audio_message_widget.dart')
+          s = p.read_text().replace('startPlayer(finishMode: FinishMode.pause)', 'startPlayer()')
+          p.write_text(s)
+          PY
+
           # Move the Android entry point to match the new application namespace.
           old_main="$(find android/app/src/main/kotlin -name MainActivity.kt -print -quit)"
           if [ -n "$old_main" ]; then
@@ -93,12 +105,15 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.24.3"
+          flutter-version: "3.29.3"
           channel: stable
           cache: true
 
       - name: Install Flutter dependencies
         run: flutter pub get
+
+      - name: Generate Dart and Hive code
+        run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Build release APK
         run: flutter build apk --release
