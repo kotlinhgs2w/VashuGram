@@ -36,9 +36,13 @@ jobs:
           fi
 
           # Give the Flutter package and Android application their own VashuGram identity.
+          # Normalize CRLF before applying exact-line replacements (upstream pubspec uses CRLF).
+          sed -i 's/\r$//' pubspec.yaml
           sed -i 's/^name: telware_cross_platform$/name: vashugram/' pubspec.yaml
           # Keep flutter_webrtc compatible with the project's Flutter 3.24.3 SDK.
           sed -i 's/^  flutter_webrtc: \^0.12.3$/  flutter_webrtc: 0.12.4/' pubspec.yaml
+          grep -q '^name: vashugram$' pubspec.yaml
+          grep -q '^  flutter_webrtc: 0.12.4$' pubspec.yaml
           sed -i 's/com.example.telware_cross_platform/com.vashugram.app/g' android/app/build.gradle
           sed -i 's/android:label="TelWare"/android:label="VashuGram"/' android/app/src/main/AndroidManifest.xml
           sed -i "s/title: 'TelWare'/title: 'VashuGram'/" lib/main.dart
