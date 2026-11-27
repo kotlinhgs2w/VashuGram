@@ -1,0 +1,105 @@
+name: Import upstream and build VashuGram APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-and-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout VashuGram
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Import upstream Flutter project
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/TelwareSW/telware_cross_platform.git /tmp/telware-upstream
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            /tmp/telware-upstream/ ./
+
+          # Do not copy private local environment files. Use the documented template.
+          if [ -f lib/.env_example ] && [ ! -f lib/.env ]; then
+            cp lib/.env_example lib/.env
+          fi
+
+          # Give the Flutter package and Android application their own VashuGram identity.
+          sed -i 's/^name: telware_cross_platform$/name: vashugram/' pubspec.yaml
+          sed -i 's/com.example.telware_cross_platform/com.vashugram.app/g' android/app/build.gradle
+          sed -i 's/android:label="TelWare"/android:label="VashuGram"/' android/app/src/main/AndroidManifest.xml
+
+          # Update Dart package imports without changing widgets, colors, layout, or behavior.
+          if grep -RIl 'package:telware_cross_platform/' lib test 2>/dev/null; then
+            grep -RIl 'package:telware_cross_platform/' lib test 2>/dev/null | \
+              xargs -r sed -i 's/package:telware_cross_platform\//package:vashugram\//g'
+          fi
+
+          # Move the Android entry point to match the new application namespace.
+          old_main="$(find android/app/src/main/kotlin -name MainActivity.kt -print -quit)"
+          if [ -n "$old_main" ]; then
+            mkdir -p android/app/src/main/kotlin/com/vashugram/app
+            sed -i 's/^package .*/package com.vashugram.app/' "$old_main"
+            mv "$old_main" android/app/src/main/kotlin/com/vashugram/app/MainActivity.kt
+          fi
+
+          cat > README.md <<'EOF'
+          # VashuGram
+
+          VashuGram is an Android messaging app built with Flutter. Its interface and visual design are intentionally kept aligned with the upstream Telware cross-platform project; this import changes the app identity, not the UI design.
+
+          ## Upstream
+          The original Flutter project and its mechanics are from https://github.com/TelwareSW/telware_cross_platform and are used with the author's permission.
+
+          ## Build
+          GitHub Actions imports the upstream project, applies the VashuGram Android/package identifiers, and builds a release APK. Open the Actions tab and download the VashuGram-APK artifact from a successful run.
+
+          ## Configuration
+          The lib/.env file is generated from lib/.env_example for CI builds. Real backend endpoints and credentials must be configured separately for live services; do not commit secrets.
+          EOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "feat: import Flutter app as VashuGram"
+            git push origin HEAD:main
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.3"
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VashuGram-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
