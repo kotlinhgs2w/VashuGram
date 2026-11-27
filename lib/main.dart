@@ -105,7 +105,7 @@ class _TelWareState extends ConsumerState<TelWare> {
 
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      title: 'TelWare',
+      title: 'VashuGram',
       theme: appTheme,
       routerConfig: router,
     );
