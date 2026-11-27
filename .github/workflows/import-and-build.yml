@@ -39,6 +39,7 @@ jobs:
           sed -i 's/^name: telware_cross_platform$/name: vashugram/' pubspec.yaml
           sed -i 's/com.example.telware_cross_platform/com.vashugram.app/g' android/app/build.gradle
           sed -i 's/android:label="TelWare"/android:label="VashuGram"/' android/app/src/main/AndroidManifest.xml
+          sed -i "s/title: 'TelWare'/title: 'VashuGram'/" lib/main.dart
 
           # Update Dart package imports without changing widgets, colors, layout, or behavior.
           if grep -RIl 'package:telware_cross_platform/' lib test 2>/dev/null; then
